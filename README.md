@@ -22,7 +22,7 @@ npm test             # unit + API integration tests (vitest)
 ### Try the whole flow on one machine: seed mode
 
 Open **http://localhost:3000/dev** and tap **Seed a test room**. It creates a room with five fake elves (Rudolph, Dasher,
-Cupid, Comet, Blitzen), each with a real key pair, some wishlists, and a "keep apart" pair (Dasher ↔ Cupid). You get:
+Cupid, Comet, Blitzen), each with a real key pair, and some wishlists. You get:
 
 - **Open as organiser**: join as yourself if you like, then draw names.
 - **Open as <elf>**: opens that elf's personal link in a new tab. These dev links store the identity in
@@ -71,20 +71,18 @@ Polling cost: each open lobby makes ~2 Redis commands every 2 s. A 20-person roo
    bar as soon as it reads it. You also get a participant token (hashed server-side) so only you can edit your wishlist or
    fetch your envelope.
 3. **Lobby:** names, wishlists (visible to the room) and an emoji **key fingerprint** for each person. The organiser can
-   remove people and add "keep apart" pairs.
+   edit anyone's wishlist and remove people before the draw.
 4. **Draw** (in the organiser's browser, `src/lib/draw.ts`): fetch public keys → **Sattolo's algorithm** with
-   `crypto.getRandomValues` (rejection-sampled, so no modulo bias) builds one big gift-giving loop, retried until no
-   excluded pair is matched → for each giver, encrypt `{gifteeId, gifteeName}` to the **giver's** key, and encrypt the
+   `crypto.getRandomValues` (rejection-sampled, so no modulo bias) builds one big gift-giving loop → for each giver, encrypt `{gifteeId, gifteeName}` to the **giver's** key, and encrypt the
    giver's name to the **giftee's** key (for the later Santa reveal) → POST only ciphertexts. The plaintext mapping is
-   never rendered, logged or sent. The server locks the room and refuses a second draw unless the organiser explicitly
-   **re-deals**.
+   never rendered, logged or sent. The server locks the room and refuses a second draw.
 5. **Reveal:** your browser fetches only your own ciphertext, decrypts it locally, and shows it behind a
    **press-and-hold** gift box that closes itself after 10 s (or as soon as the tab is hidden).
 6. **Anonymous notes:** encrypted in the sender's browser to the giftee's public key (AES-256-GCM + RSA-OAEP key wrap),
    stored only under the giftee's id, with the timestamp rounded to the hour. The send endpoint is deliberately
    unauthenticated, because proving who you are would tell the server who sent the note.
 7. **Reveal your Santa:** the server releases the giftee-encrypted Santa name from 00:00 UTC the day after the exchange
-   date, or earlier if the organiser taps **Unwrap all Santas now**.
+   date.
 
 ### What the server stores (Redis, all keys expire 30 days after room creation)
 

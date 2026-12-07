@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import {
   adminLink,
   clearIdentity,
@@ -15,7 +16,7 @@ import {
   type Identity,
 } from "@/lib/identity";
 import { MIN_PARTICIPANTS, type RoomState } from "@/lib/types";
-import { AdminPanel } from "./AdminPanel";
+import { DrawButton } from "./DrawButton";
 import { GiftReveal } from "./GiftReveal";
 import { useAssignment, useFingerprints, useRoom } from "./hooks";
 import { JoinForm } from "./JoinForm";
@@ -165,6 +166,9 @@ export default function RoomClient({ code }: { code: string }) {
 
       {meRecord && !drawn && <WaitingBanner count={participants.length} isAdmin={!!admin} />}
 
+      {admin && !drawn && <DrawButton state={state} admin={admin} onChanged={refresh} />}
+
+
       {meRecord && drawn && (
         <>
           <GiftReveal assignment={assignment} participants={participants} budget={room.budget} />
@@ -174,9 +178,14 @@ export default function RoomClient({ code }: { code: string }) {
         </>
       )}
 
-      {admin && <AdminPanel state={state} admin={admin} onChanged={refresh} />}
-
-      {meRecord && !drawn && <WishlistEditor me={me!} current={meRecord.wishlist} onSaved={refresh} />}
+      {meRecord && (
+        <WishlistEditor
+          key={me!.pid}
+          current={meRecord.wishlist}
+          save={(text) => api.updateWishlist(me!, text)}
+          onSaved={refresh}
+        />
+      )}
 
       <Participants
         code={code}

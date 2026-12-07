@@ -208,6 +208,12 @@ export async function joinRoom(
   return { participantId, participantToken };
 }
 
+export async function getParticipant(code: string, participantId: string): Promise<StoredParticipant> {
+  const raw = await getKV().hget(k.people(code), participantId);
+  if (!raw) throw new HttpError(404, "That elf isn't in this room.");
+  return JSON.parse(raw) as StoredParticipant;
+}
+
 export async function updateWishlist(code: string, participant: StoredParticipant, wishlist: string) {
   const kv = getKV();
   const updated: StoredParticipant = { ...participant, wishlist };

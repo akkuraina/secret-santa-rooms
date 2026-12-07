@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import type { PublicParticipant } from "@/lib/types";
 import { Button, Card, ErrorNote, Hand, plural } from "../ui";
+import { WishlistEditor } from "./WishlistEditor";
 
 const AVATAR_BG = ["bg-berry", "bg-pine", "bg-gold", "bg-[#5a7fa8]", "bg-[#a0527e]"];
 
@@ -37,6 +38,7 @@ export function Participants({
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
 
   async function remove(id: string) {
     if (!admin) return;
@@ -79,13 +81,35 @@ export function Participants({
                 <p className="text-sm tracking-widest" title="Key fingerprint. Ask them to check it matches what they see!">
                   {fingerprints[p.id] ?? "…"}
                 </p>
-                {p.wishlist && (
+                {admin && editing === p.id ? (
+                  <WishlistEditor
+                    bare
+                    id={`wishlist-${p.id}`}
+                    title={`🎁 ${p.name}'s wishlist`}
+                    current={p.wishlist}
+                    save={(text) => api.adminUpdateWishlist(code, p.id, text, admin)}
+                    onSaved={() => {
+                      setEditing(null);
+                      onChanged();
+                    }}
+                  />
+                ) : p.wishlist && (
                   <details className="mt-1 text-sm text-cocoa-soft">
                     <summary className="cursor-pointer select-none">🎁 Wishlist</summary>
                     <p className="mt-1 whitespace-pre-wrap break-words">{p.wishlist}</p>
                   </details>
                 )}
               </div>
+              {admin && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditing(editing === p.id ? null : p.id)}
+                  aria-label={editing === p.id ? "Close wishlist editor" : `Edit ${p.name}'s wishlist`}
+                >
+                  {editing === p.id ? "Done" : "✏️"}
+                </Button>
+              )}
               {admin && !locked && (
                 <Button
                   variant={confirming === p.id ? "primary" : "danger"}

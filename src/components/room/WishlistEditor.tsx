@@ -1,11 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { api } from "@/lib/api";
-import type { Identity } from "@/lib/identity";
 import { Button, Card, ErrorNote, Label, Textarea } from "../ui";
 
-export function WishlistEditor({ me, current, onSaved }: { me: Identity; current: string; onSaved: () => void }) {
+export function WishlistEditor({
+  current,
+  save: persist,
+  onSaved,
+  title = "🎁 Your wishlist & hints",
+  id = "wishlist",
+  bare = false,
+}: {
+  current: string;
+  save: (text: string) => Promise<unknown>;
+  onSaved: () => void;
+  title?: string;
+  id?: string;
+  /** Render without the card wrapper (for inline use in the participant list). */
+  bare?: boolean;
+}) {
   const [text, setText] = useState(current);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -15,7 +28,7 @@ export function WishlistEditor({ me, current, onSaved }: { me: Identity; current
     setStatus("saving");
     setError(null);
     try {
-      await api.updateWishlist(me, text);
+      await persist(text);
       setStatus("saved");
       onSaved();
       setTimeout(() => setStatus("idle"), 2000);
@@ -26,12 +39,12 @@ export function WishlistEditor({ me, current, onSaved }: { me: Identity; current
   }
 
   return (
-    <Card tone="gold">
-      <Label htmlFor="wishlist" hint="(optional, everyone in the room can see it)">
-        🎁 Wishlist &amp; hints
+    <Wrapper bare={bare}>
+      <Label htmlFor={id} hint="(optional, everyone in the room can see it)">
+        {title}
       </Label>
       <Textarea
-        id="wishlist"
+        id={id}
         rows={3}
         maxLength={500}
         value={text}
@@ -45,6 +58,10 @@ export function WishlistEditor({ me, current, onSaved }: { me: Identity; current
         </Button>
       </div>
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </Wrapper>
   );
+}
+
+function Wrapper({ bare, children }: { bare: boolean; children: React.ReactNode }) {
+  return bare ? <div className="mt-2">{children}</div> : <Card tone="gold">{children}</Card>;
 }

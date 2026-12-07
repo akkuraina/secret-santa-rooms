@@ -52,8 +52,6 @@ export function DevSeeder() {
         if (elf.wishlist) await api.updateWishlist(id, elf.wishlist);
         elves.push(id);
       }
-      setProgress("Keeping Dasher & Cupid apart…");
-      await api.setExclusions(code, [[elves[1].pid, elves[2].pid]], adminToken);
       setSeed({ code, adminToken, elves });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Seeding failed.");
@@ -74,7 +72,7 @@ export function DevSeeder() {
 
       <Card>
         <ol className="list-decimal space-y-1 pl-5 text-sm">
-          <li>Seed a room with 5 elves (with keys, wishlists and a &quot;keep apart&quot; pair).</li>
+          <li>Seed a room with 5 elves (with keys, wishlists).</li>
           <li>Open the room as organiser, join as yourself if you like, then tap <strong>Draw names</strong>.</li>
           <li>Open an elf&apos;s link in a new tab to see what they see. Each tab keeps its own identity.</li>
         </ol>

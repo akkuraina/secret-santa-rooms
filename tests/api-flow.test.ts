@@ -92,6 +92,21 @@ describe("full API flow", () => {
     );
     expect(forged.status).toBe(403);
 
+    // ...or the organiser can edit anyone's, without touching their key or token
+    const before = JSON.parse((await kv.hget(`room:${code}:people`, people[2].id))!);
+    const byAdmin = await participantRoute.PATCH(
+      req("PATCH", `/api/rooms/${code}/participants/${people[2].id}`, { wishlist: "Books 📚" }, { "x-admin-token": adminToken }),
+      ctx({ code, pid: people[2].id }),
+    );
+    expect(byAdmin.status).toBe(200);
+    const after = JSON.parse((await kv.hget(`room:${code}:people`, people[2].id))!);
+    expect(after).toEqual({ ...before, wishlist: "Books 📚" });
+    const badAdmin = await participantRoute.PATCH(
+      req("PATCH", `/api/rooms/${code}/participants/${people[2].id}`, { wishlist: "coal" }, { "x-admin-token": "nope" }),
+      ctx({ code, pid: people[2].id }),
+    );
+    expect(badAdmin.status).toBe(403);
+
     // Exclusions: admin only
     const pair = [[people[0].id, people[1].id]];
     expect((await exclusionsRoute.PUT(req("PUT", `/api/rooms/${code}/exclusions`, { pairs: pair }), ctx({ code }))).status).toBe(403);

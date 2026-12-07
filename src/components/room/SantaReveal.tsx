@@ -20,7 +20,7 @@ export function SantaReveal({ room, assignment }: { room: PublicRoom; assignment
         </p>
         <p className="mt-1 font-medium">Who&apos;s your Santa?</p>
         <p className="text-sm text-cocoa-soft">
-          {when ? `Find out after the party, on ${when}.` : "The organiser will unwrap all Santas after the gift exchange."}
+          {when ? `Find out after the party, on ${when}.` : "All Santas are revealed after the gift exchange."}
         </p>
       </Card>
     );

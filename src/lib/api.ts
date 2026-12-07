@@ -62,6 +62,9 @@ export const api = {
   updateWishlist: (me: Identity, wishlist: string) =>
     call<{ ok: true }>(`${room(me.code)}/participants/${me.pid}`, { method: "PATCH", body: { wishlist }, me }),
 
+  adminUpdateWishlist: (code: string, pid: string, wishlist: string, admin: string) =>
+    call<{ ok: true }>(`${room(code)}/participants/${pid}`, { method: "PATCH", body: { wishlist }, admin }),
+
   removeParticipant: (code: string, pid: string, admin: string) =>
     call<{ ok: true }>(`${room(code)}/participants/${pid}`, { method: "DELETE", admin }),
 
