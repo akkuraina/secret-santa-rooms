@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@theme {
+  --color-berry: #b3202a;
+  --color-berry-dark: #8a1820;
+  --color-berry-soft: #f6dcd9;
+  --color-pine: #1f5a3a;
+  --color-pine-dark: #153f28;
+  --color-pine-soft: #dcebe0;
+  --color-gold: #d9a42b;
+  --color-gold-soft: #f8ebc8;
+  --color-cream: #fbf5e9;
+  --color-paper: #fffdf8;
+  --color-cocoa: #3d2b22;
+  --color-cocoa-soft: #7a6558;
+  --color-frost: #b8cbdc;
+
+  --animate-twinkle: twinkle 2.4s ease-in-out infinite;
+  --animate-wiggle: wiggle 2.8s ease-in-out infinite;
+  --animate-pop-in: pop-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@theme inline {
+  --font-sans: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-hand: var(--font-caveat), "Segoe Print", cursive;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-cream);
+  background-image:
+    radial-gradient(circle at 15% 10%, rgb(217 164 43 / 0.08), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgb(31 90 58 / 0.07), transparent 45%);
+  color: var(--color-cocoa);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--color-gold-soft);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- snow */
+
+.snowflake {
+  position: absolute;
+  top: -2rem;
+  color: var(--color-frost);
+  user-select: none;
+  animation-name: snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--drift), 55vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 110vh, 0) rotate(360deg);
+  }
+}
+
+/* ---------------------------------------------------------------- string lights */
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1.15) drop-shadow(0 0 6px currentColor);
+  }
+  50% {
+    opacity: 0.55;
+    filter: brightness(0.85);
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ---------------------------------------------------------------- gift box */
+
+.gift-lid {
+  transform-origin: 15% 100%;
+  transition: transform 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.gift-open .gift-lid {
+  /* tumble off to the side, behind the name card, clear of the warning badge */
+  transform: translate(70px, -36px) rotate(28deg);
+}
+.gift-body {
+  transition: transform 0.4s ease;
+}
+.gift-holding .gift-body,
+.gift-holding .gift-lid {
+  animation: shake 0.18s linear infinite;
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  25% {
+    transform: translateX(-2px) rotate(-1deg);
+  }
+  75% {
+    transform: translateX(2px) rotate(1deg);
+  }
+}
+@keyframes countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.countdown-bar {
+  transform-origin: left;
+  animation: countdown var(--reveal-ms) linear forwards;
+}
+
+/* ---------------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    display: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .countdown-bar {
+    /* keep the countdown meaningful, just not animated */
+    animation: none;
+  }
+}
