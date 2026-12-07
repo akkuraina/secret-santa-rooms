@@ -15,6 +15,15 @@ export interface PublicRoom {
   santaRevealOpen: boolean;
   santaRevealOpensAt: number | null;
   exclusions: ExclusionPair[];
+  /** True when someone's key was replaced after the draw: their envelope can't be opened until a redraw. */
+  needsRedraw: boolean;
+}
+
+/** Someone who lost their key asked to replace it. Waits for the organiser's approval. */
+export interface KeyRequest {
+  participantId: string;
+  publicKey: string; // the proposed new SPKI key, base64url
+  requestedAt: number;
 }
 
 export interface PublicParticipant {
@@ -28,6 +37,11 @@ export interface PublicParticipant {
 export interface RoomState {
   room: PublicRoom;
   participants: PublicParticipant[];
+  keyRequests: KeyRequest[];
+}
+
+export interface KeyRequestResponse {
+  participantToken: string;
 }
 
 export interface CreateRoomResponse {

@@ -54,6 +54,15 @@ export const joinSchema = z.object({
   publicKey: base64UrlSchema.min(380).max(420),
 });
 
+export const keyRequestSchema = z.object({
+  participantId: participantIdSchema,
+  publicKey: base64UrlSchema.min(380).max(420),
+});
+
+export const approveKeySchema = z.object({
+  publicKey: base64UrlSchema.min(380).max(420),
+});
+
 export const wishlistSchema = z.object({
   wishlist: z
     .string()

@@ -20,6 +20,7 @@ import { DrawButton } from "./DrawButton";
 import { GiftReveal } from "./GiftReveal";
 import { useAssignment, useFingerprints, useRoom } from "./hooks";
 import { JoinForm } from "./JoinForm";
+import { KeyRequests, PendingKey, RecoverKey } from "./KeyRecovery";
 import { Inbox, SendNote } from "./Notes";
 import { Participants } from "./Participants";
 import { SantaReveal } from "./SantaReveal";
@@ -49,7 +50,10 @@ export default function RoomClient({ code }: { code: string }) {
 
   const { state, error, notFound, refresh } = useRoom(code);
   const drawVersion = state?.room.drawVersion ?? 0;
-  const assignment = useAssignment(me, drawVersion, state?.room.santaRevealOpen ?? false);
+  const myRecord = me ? state?.participants.find((p) => p.id === me.pid) : undefined;
+  // A device whose key isn't the live one for this person (waiting for approval, or replaced elsewhere).
+  const keyInactive = !!me && !!myRecord && myRecord.publicKey !== me.pk;
+  const assignment = useAssignment(keyInactive ? null : me, drawVersion, state?.room.santaRevealOpen ?? false);
   const fingerprints = useFingerprints(state?.participants);
 
   if (!cryptoOk) {
@@ -89,9 +93,12 @@ export default function RoomClient({ code }: { code: string }) {
 
   const { room, participants } = state;
   const drawn = room.drawVersion > 0;
-  const meRecord = me ? participants.find((p) => p.id === me.pid) : undefined;
-  const removed = !!me && !meRecord;
+  const meRecord = keyInactive ? undefined : myRecord;
+  const keyRequests = state.keyRequests ?? [];
+  const removed = !!me && !myRecord;
   const giftee = assignment.status === "ready" ? participants.find((p) => p.id === assignment.gift.id) : undefined;
+
+  const forgetMe = () => setMe(null);
 
   async function onJoined(newMe: Identity) {
     await refresh();
@@ -153,14 +160,53 @@ export default function RoomClient({ code }: { code: string }) {
         </Card>
       )}
 
-      {!me && !room.locked && <JoinForm code={code} onJoined={onJoined} />}
+      {keyInactive && (
+        <PendingKey me={me!} request={keyRequests.find((r) => r.participantId === me!.pid)} onCancel={forgetMe} />
+      )}
+
+      {!me && !room.locked && (
+        <>
+          <JoinForm code={code} onJoined={onJoined} />
+          <RecoverKey code={code} participants={participants} onRequested={onJoined} />
+        </>
+      )}
       {!me && room.locked && (
-        <Card tone="berry">
-          <p className="font-medium">Names have already been drawn 🎲</p>
+        <>
+          <Card tone="berry">
+            <p className="font-medium">Names have already been drawn 🎲</p>
+            <p className="mt-1 text-sm">
+              If you joined on another device, open that device (same browser) or your personal link. Lost it? Ask
+              for a new key below.
+            </p>
+          </Card>
+          <RecoverKey code={code} participants={participants} onRequested={onJoined} defaultOpen />
+        </>
+      )}
+
+      {admin && (
+        <KeyRequests
+          code={code}
+          admin={admin}
+          requests={keyRequests}
+          participants={participants}
+          drawn={drawn}
+          onChanged={refresh}
+        />
+      )}
+
+      {drawn && room.needsRedraw && (
+        <Card tone="pine" className="ring-2 ring-pine/20">
+          <h2 className="text-lg font-semibold">🔁 A redraw is needed</h2>
           <p className="mt-1 text-sm">
-            This room is closed to new elves. If you joined on another device, open your personal link here to see your
-            giftee.
+            {admin
+              ? "Someone got a new key, so their envelope can't be opened. Redraw to seal fresh envelopes for everyone. Everyone gets a new giftee and old notes are cleared."
+              : "Someone got a new key, so the organiser is about to redraw names. Your giftee may change, so check back in a minute."}
           </p>
+          {admin && (
+            <div className="mt-3">
+              <DrawButton state={state} admin={admin} onChanged={refresh} redeal />
+            </div>
+          )}
         </Card>
       )}
 
@@ -169,7 +215,7 @@ export default function RoomClient({ code }: { code: string }) {
       {admin && !drawn && <DrawButton state={state} admin={admin} onChanged={refresh} />}
 
 
-      {meRecord && drawn && (
+      {meRecord && drawn && !room.needsRedraw && (
         <>
           <GiftReveal assignment={assignment} participants={participants} budget={room.budget} />
           <SendNote code={code} giftee={giftee} />

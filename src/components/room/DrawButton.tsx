@@ -7,15 +7,20 @@ import { MIN_PARTICIPANTS, type RoomState } from "@/lib/types";
 import { celebrate } from "../confetti";
 import { Button, ErrorNote, Hand } from "../ui";
 
-/** The organiser's one control: draw names (in this browser) and lock the room. */
+/**
+ * The organiser's control: draw names (in this browser) and lock the room.
+ * With `redeal`, draws again after someone got a new key, so every envelope matches a live key.
+ */
 export function DrawButton({
   state,
   admin,
   onChanged,
+  redeal = false,
 }: {
   state: RoomState;
   admin: string;
   onChanged: () => Promise<void> | void;
+  redeal?: boolean;
 }) {
   const { room, participants } = state;
   const [busy, setBusy] = useState(false);
@@ -31,7 +36,7 @@ export function DrawButton({
       // Everything sensitive happens inside performDraw, in this browser.
       // Only ciphertexts come back out of it.
       const encrypted = await performDraw(participants, []);
-      await api.draw(room.code, { ...encrypted, redeal: false }, admin);
+      await api.draw(room.code, { ...encrypted, redeal }, admin);
       void celebrate();
       await onChanged();
     } catch (e) {
@@ -52,7 +57,15 @@ export function DrawButton({
         onClick={draw}
         onBlur={() => setConfirm(false)}
       >
-        {busy ? "Shaking the hat…" : confirm ? "Tap again: this locks the room" : "Draw names 🎲"}
+        {busy
+          ? "Shaking the hat…"
+          : confirm
+            ? redeal
+              ? "Tap again: everyone gets a new giftee"
+              : "Tap again: this locks the room"
+            : redeal
+              ? "Redraw names 🔁"
+              : "Draw names 🎲"}
       </Button>
       {!enough && (
         <p className="mt-2 text-center text-sm text-cocoa-soft">

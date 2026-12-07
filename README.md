@@ -81,7 +81,13 @@ Polling cost: each open lobby makes ~2 Redis commands every 2 s. A 20-person roo
 6. **Anonymous notes:** encrypted in the sender's browser to the giftee's public key (AES-256-GCM + RSA-OAEP key wrap),
    stored only under the giftee's id, with the timestamp rounded to the hour. The send endpoint is deliberately
    unauthenticated, because proving who you are would tell the server who sent the note.
-7. **Reveal your Santa:** the server releases the giftee-encrypted Santa name from 00:00 UTC the day after the exchange
+7. **Lost your key?** Your key lives in the browser you joined from. Closing the tab is fine, but a different
+   browser, device, incognito window or cleared site data means it's gone. On the new device, pick your name under
+   **Lost your key?**: your browser makes a fresh key pair and sends only the public half as a *request*. The organiser
+   checks the emoji fingerprint with you and approves, which swaps in your new key (and retires the old device). If names
+   were already drawn, the organiser then taps **Redraw names**. The old envelope can't be opened by anyone, so
+   everyone gets a fresh one (and a possibly new giftee). Nobody is removed.
+8. **Reveal your Santa:** the server releases the giftee-encrypted Santa name from 00:00 UTC the day after the exchange
    date.
 
 ### What the server stores (Redis, all keys expire 30 days after room creation)
@@ -93,6 +99,7 @@ Polling cost: each open lobby makes ~2 Redis commands every 2 s. A 20-person roo
 | `room:{CODE}:gifts` | giverId → RSA ciphertext (only the giver can decrypt) |
 | `room:{CODE}:santas` | gifteeId → RSA ciphertext of the giver's name (only the giftee can decrypt) |
 | `room:{CODE}:inbox:{gifteeId}` | encrypted anonymous notes |
+| `room:{CODE}:rekey` | pending lost-key requests: proposed **public** key + participant-token **hash** |
 | `rl:*` | short-lived rate-limit counters (per IP) |
 
 Never stored: private keys, plaintext assignments, raw admin/participant tokens.
@@ -125,6 +132,8 @@ Redis instance, the logs and the server learns who is in the room and their wish
   swap in its own keys. The 4-emoji **key fingerprints** let the group catch this: on the call, everyone reads out the
   emoji next to their own name and checks it matches what the organiser's screen shows. (16 bits is a sanity check,
   not a cryptographic guarantee.)
+- **Lost-key approvals.** The organiser decides who gets a replacement key, so a careless or malicious organiser
+  could approve an impostor for someone's spot (before a redraw). Always check the emoji fingerprint by voice.
 - **Forged envelopes.** Public keys are public, so the server could also *create* fake ciphertexts (e.g. tell two people
   to buy for the same person). It still can't *read* the real ones.
 - **Metadata.** The server sees names, wishlists, IP addresses and request timing. Anonymous notes hide the sender's

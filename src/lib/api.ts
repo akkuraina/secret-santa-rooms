@@ -1,4 +1,5 @@
 import type {
+  KeyRequestResponse,
   AssignmentResponse,
   CreateRoomResponse,
   ExclusionPair,
@@ -64,6 +65,15 @@ export const api = {
 
   adminUpdateWishlist: (code: string, pid: string, wishlist: string, admin: string) =>
     call<{ ok: true }>(`${room(code)}/participants/${pid}`, { method: "PATCH", body: { wishlist }, admin }),
+
+  requestNewKey: (code: string, participantId: string, publicKey: string) =>
+    call<KeyRequestResponse>(`${room(code)}/keys`, { method: "POST", body: { participantId, publicKey } }),
+
+  approveNewKey: (code: string, pid: string, publicKey: string, admin: string) =>
+    call<{ ok: true }>(`${room(code)}/keys/${pid}`, { method: "POST", body: { publicKey }, admin }),
+
+  declineNewKey: (code: string, pid: string, admin: string) =>
+    call<{ ok: true }>(`${room(code)}/keys/${pid}`, { method: "DELETE", admin }),
 
   removeParticipant: (code: string, pid: string, admin: string) =>
     call<{ ok: true }>(`${room(code)}/participants/${pid}`, { method: "DELETE", admin }),

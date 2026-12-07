@@ -19,6 +19,7 @@ import {
  *   room:{CODE}:gifts           hash    giverId  -> RSA ciphertext of {gifteeId, gifteeName} (giver's key)
  *   room:{CODE}:santas          hash    gifteeId -> RSA ciphertext of giverName (giftee's key)
  *   room:{CODE}:inbox:{giftee}  list    JSON InboxMessage (hybrid ciphertext to giftee's key)
+ *   room:{CODE}:rekey           hash    participantId -> JSON PendingKey (lost-key requests awaiting the organiser)
  *
  * Nothing in here is a plaintext assignment or a private key.
  */
@@ -36,6 +37,14 @@ interface RoomMeta {
   drawnAt: number | null;
   santaRevealUnlocked: boolean;
   exclusions: ExclusionPair[];
+  /** Optional so rooms stored before this field existed still load. */
+  needsRedraw?: boolean;
+}
+
+interface PendingKey {
+  publicKey: string;
+  tokenHash: string;
+  requestedAt: number;
 }
 
 interface StoredParticipant extends PublicParticipant {
@@ -48,6 +57,7 @@ const k = {
   gifts: (c: string) => `room:${c}:gifts`,
   santas: (c: string) => `room:${c}:santas`,
   inbox: (c: string, id: string) => `room:${c}:inbox:${id}`,
+  rekey: (c: string) => `room:${c}:rekey`,
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -79,6 +89,7 @@ function toPublicRoom(meta: RoomMeta): PublicRoom {
     santaRevealOpen: isSantaRevealOpen(meta),
     santaRevealOpensAt: santaRevealOpensAt(meta),
     exclusions: meta.exclusions,
+    needsRedraw: meta.drawVersion > 0 && !!meta.needsRedraw,
   };
 }
 
@@ -108,8 +119,55 @@ async function loadPeople(code: string): Promise<StoredParticipant[]> {
 }
 
 export async function getRoomState(code: string): Promise<RoomState> {
-  const [meta, people] = await Promise.all([loadMeta(code), loadPeople(code)]);
-  return { room: toPublicRoom(meta), participants: people.map(toPublicParticipant) };
+  const [meta, people, pending] = await Promise.all([loadMeta(code), loadPeople(code), loadPendingKeys(code)]);
+  const ids = new Set(people.map((p) => p.id));
+  const keyRequests = Object.entries(pending)
+    .filter(([pid]) => ids.has(pid))
+    .map(([participantId, r]) => ({ participantId, publicKey: r.publicKey, requestedAt: r.requestedAt }))
+    .sort((a, b) => a.requestedAt - b.requestedAt);
+  return { room: toPublicRoom(meta), participants: people.map(toPublicParticipant), keyRequests };
+}
+
+async function loadPendingKeys(code: string): Promise<Record<string, PendingKey>> {
+  const all = await getKV().hgetall(k.rekey(code));
+  return Object.fromEntries(Object.entries(all).map(([pid, v]) => [pid, JSON.parse(v) as PendingKey]));
+}
+
+/**
+ * Lost-key recovery, step 1: someone on a new device asks to take over their spot with a fresh key.
+ * Nothing changes until the organiser approves (after checking the emoji fingerprint with them).
+ */
+export async function requestNewKey(code: string, participantId: string, publicKey: string) {
+  const kv = getKV();
+  const meta = await loadMeta(code);
+  const people = await loadPeople(code);
+  if (!people.some((p) => p.id === participantId)) throw new HttpError(404, "That elf isn't in this room.");
+  if (people.some((p) => p.publicKey === publicKey)) throw new HttpError(409, "That key is already in this room.");
+  const participantToken = randomToken(24);
+  const pending: PendingKey = { publicKey, tokenHash: sha256Hex(participantToken), requestedAt: Date.now() };
+  await kv.hset(k.rekey(code), { [participantId]: JSON.stringify(pending) });
+  await kv.expireat(k.rekey(code), expirySeconds(meta));
+  return { participantToken };
+}
+
+/** Lost-key recovery, step 2 (organiser): swap in the new key. After a draw, a redraw is then needed. */
+export async function approveNewKey(meta: RoomMeta, participantId: string, publicKey: string) {
+  const kv = getKV();
+  const code = meta.code;
+  const raw = await kv.hget(k.rekey(code), participantId);
+  if (!raw) throw new HttpError(404, "That request is gone. Ask them to send it again.");
+  const pending = JSON.parse(raw) as PendingKey;
+  // Make sure the organiser approves the exact key whose fingerprint they checked.
+  if (pending.publicKey !== publicKey) throw new HttpError(409, "They sent a newer request. Check the fingerprint again.");
+  const participant = await getParticipant(code, participantId);
+  const updated: StoredParticipant = { ...participant, publicKey: pending.publicKey, tokenHash: pending.tokenHash };
+  await kv.hset(k.people(code), { [participantId]: JSON.stringify(updated) });
+  await kv.hdel(k.rekey(code), participantId);
+  if (meta.drawVersion > 0 && !meta.needsRedraw) await saveMeta({ ...meta, needsRedraw: true });
+}
+
+export async function declineNewKey(meta: RoomMeta, participantId: string) {
+  await getKV().hdel(k.rekey(meta.code), participantId);
 }
 
 // ------------------------------------------------------------------ auth helpers
@@ -280,6 +338,7 @@ export async function saveDraw(
     drawVersion: meta.drawVersion + 1,
     drawnAt: Date.now(),
     santaRevealUnlocked: false,
+    needsRedraw: false,
   };
   await saveMeta(next);
   return next.drawVersion;
@@ -289,7 +348,7 @@ export async function reopenRoom(meta: RoomMeta) {
   const kv = getKV();
   const inboxes = await kv.keysWithPrefix(`room:${meta.code}:inbox:`);
   await kv.del(k.gifts(meta.code), k.santas(meta.code), ...inboxes);
-  await saveMeta({ ...meta, locked: false, drawVersion: 0, drawnAt: null, santaRevealUnlocked: false });
+  await saveMeta({ ...meta, locked: false, drawVersion: 0, drawnAt: null, santaRevealUnlocked: false, needsRedraw: false });
 }
 
 export async function openSantaReveal(meta: RoomMeta) {
