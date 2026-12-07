@@ -26,7 +26,23 @@ export interface KV {
 
 // ------------------------------------------------------------------ Upstash
 
-class UpstashKV implements KV {
+/** Normalises an HGETALL reply (flat array, object or null) into a string record. */
+export function flatToRecord(res: unknown): Record<string, string> {
+  if (!res) return {};
+  if (Array.isArray(res)) {
+    const out: Record<string, string> = {};
+    for (let i = 0; i + 1 < res.length; i += 2) out[String(res[i])] = String(res[i + 1]);
+    return out;
+  }
+  if (typeof res === "object") {
+    return Object.fromEntries(
+      Object.entries(res as Record<string, unknown>).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]),
+    );
+  }
+  return {};
+}
+
+export class UpstashKV implements KV {
   constructor(private r: Redis) {}
   async get(key: string) {
     return (await this.r.get<string>(key)) ?? null;
@@ -51,7 +67,10 @@ class UpstashKV implements KV {
     if (Object.keys(values).length) await this.r.hset(key, values);
   }
   async hgetall(key: string) {
-    return ((await this.r.hgetall<Record<string, string>>(key)) ?? {}) as Record<string, string>;
+    // With automaticDeserialization: false, Upstash returns HGETALL as the raw
+    // flat array [field1, value1, field2, value2, ...], not an object.
+    const res = (await this.r.hgetall(key)) as unknown;
+    return flatToRecord(res);
   }
   async hdel(key: string, ...fields: string[]) {
     if (fields.length) await this.r.hdel(key, ...fields);
